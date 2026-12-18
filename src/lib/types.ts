@@ -15,6 +15,7 @@ export type SalesQuarter = {
   end: string;
   revenue: number;
   source: "sec" | "yahoo";
+  basis?: "reported" | "derived" | "s1" | "static";
   close: number | null;
   marketCap: number | null;
 };
@@ -25,6 +26,7 @@ export type SalesFundamentals =
       shares: number | null;
       shareBasis: "implied" | "basic" | null;
       ttmRevenue: number | null;
+      ttmBasis?: "live" | "last-known";
       asOf: string;
       quarters: SalesQuarter[];
       secFilingUrl: string | null;
