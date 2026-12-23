@@ -72,20 +72,37 @@ button { font: inherit; }
   min-height: 100svh;
   display: flex;
   overflow: hidden;
-  background: var(--ground);
+  /* Afterglow under the photograph, so the exhaust melts into violet haze before it reaches the ground. */
+  background:
+    radial-gradient(ellipse calc(66 * var(--u)) calc(58 * var(--u)) at 54% calc(192 * var(--u)), rgba(128, 62, 232, 0.85), rgba(110, 36, 140, 0.42) 52%, rgba(59, 16, 72, 0)),
+    var(--ground);
   isolation: isolate;
 }
 
 .hero-art {
   position: absolute;
   z-index: -2;
-  top: calc(-12 * var(--u));
+  top: calc(-16 * var(--u));
   left: 0;
   width: 100%;
-  height: calc(202 * var(--u));
+  height: calc(212 * var(--u));
   transform: translate3d(0, calc(var(--hero-scroll) * 16%), 0) scale(calc(1 + var(--hero-scroll) * 0.07));
   transform-origin: 60% 30%;
   will-change: transform;
+  -webkit-mask-image: linear-gradient(180deg, #000 86%, transparent);
+  mask-image: linear-gradient(180deg, #000 86%, transparent);
+}
+/* Spectral grade over the exhaust: orange, coral, magenta, violet. It sits above the still and the
+   canvas alike, so every mode gets the same color, and its mask starts below the engine bells. */
+.hero-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 120, 40, 0) 42%, rgba(255, 112, 44, 0.55) 49%, rgba(255, 82, 119, 0.58) 59%, rgba(232, 63, 216, 0.6) 68%, rgba(140, 75, 255, 0.68) 80%, rgba(92, 76, 255, 0.7));
+  -webkit-mask-image: linear-gradient(90deg, transparent -8%, #000 28%, #000 88%, transparent 114%);
+  mask-image: linear-gradient(90deg, transparent -8%, #000 28%, #000 88%, transparent 114%);
+  mix-blend-mode: color;
+  pointer-events: none;
 }
 .hero-art img,
 .hero-art canvas {
@@ -109,7 +126,7 @@ button { font: inherit; }
 .hero-heat {
   position: absolute;
   inset: 34% 4% 0 22%;
-  background: radial-gradient(ellipse 60% 52% at 52% 30%, rgba(255, 170, 84, 0.3), rgba(255, 79, 123, 0.12) 52%, transparent 74%);
+  background: radial-gradient(ellipse 60% 52% at 52% 30%, rgba(255, 140, 84, 0.3), rgba(232, 63, 216, 0.2) 48%, rgba(140, 75, 255, 0.1) 66%, transparent 80%);
   mix-blend-mode: screen;
   opacity: 0.35;
   transition: opacity 0.7s;
@@ -122,9 +139,9 @@ button { font: inherit; }
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(5, 7, 13, 0.78), rgba(5, 7, 13, 0) calc(24 * var(--u))),
-    linear-gradient(180deg, rgba(5, 7, 13, 0) calc(72 * var(--u)), rgba(5, 7, 13, 0.42) calc(82 * var(--u)), rgba(5, 7, 13, 0.42) calc(100 * var(--u)), rgba(5, 7, 13, 0.3) calc(124 * var(--u))),
-    linear-gradient(180deg, rgba(5, 7, 13, 0) calc(72 * var(--u)), rgba(5, 7, 13, 0.42) calc(104 * var(--u)), rgba(5, 7, 13, 0.78) calc(150 * var(--u)), var(--ground) calc(186 * var(--u)));
+    linear-gradient(180deg, rgba(5, 7, 13, 0.78), rgba(5, 7, 13, 0) calc(21 * var(--u))),
+    linear-gradient(180deg, rgba(5, 7, 13, 0) 86%, var(--ground)),
+    radial-gradient(ellipse calc(62 * var(--u)) calc(56 * var(--u)) at 56% calc(168 * var(--u)), rgba(146, 66, 255, 0.42), rgba(190, 50, 220, 0.24) 56%, rgba(232, 63, 216, 0));
 }
 
 .hero-inner {
@@ -186,7 +203,7 @@ button { font: inherit; }
   padding: 3px 9px 3px 12px;
   border: 1px solid rgba(245, 208, 138, 0.38);
   border-radius: 999px;
-  background: rgba(5, 7, 13, 0.62);
+  background: rgba(5, 7, 13, 0.7);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   color: var(--gold-hi);
@@ -211,8 +228,8 @@ h1::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: -34% -16% -40%;
-  background: radial-gradient(closest-side, rgba(5, 7, 13, 0.66), rgba(5, 7, 13, 0.6) 45%, rgba(5, 7, 13, 0.3) 74%, rgba(5, 7, 13, 0));
+  inset: -34% -16% -24%;
+  background: radial-gradient(closest-side, rgba(5, 7, 13, 0.62), rgba(5, 7, 13, 0.6) 58%, rgba(5, 7, 13, 0.34) 80%, rgba(5, 7, 13, 0));
   pointer-events: none;
 }
 .matchup {
@@ -223,6 +240,15 @@ h1::before {
   line-height: 1;
   letter-spacing: 0.035em;
 }
+/* A second pool for the two small lines. It ends left of the exhaust, which stays open. */
+.matchup::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -24px -108px -54px -84px;
+  background: radial-gradient(closest-side, rgba(5, 7, 13, 0.64), rgba(5, 7, 13, 0.64) 70%, rgba(5, 7, 13, 0.32) 86%, rgba(5, 7, 13, 0));
+  pointer-events: none;
+}
 .matchup b { font-weight: 700; }
 .matchup .wagon { color: #8ee9ff; }
 .matchup .claw { color: #ffb07a; }
@@ -232,15 +258,22 @@ h1::before {
 /* ---------- Hero: telemetry HUD ---------- */
 
 .hud {
+  /* Brighter secondary inks than the deck uses: here they sit on backlit glass. */
+  --muted: #dcdeea;
+  --slate: #ece7df;
+  --cryo: #6ae3ff;
+  --down: #ffc2c8;
   position: relative;
   margin-top: 10px;
   padding: 11px 14px 10px;
   border-radius: 20px;
   border: 1px solid rgba(214, 224, 255, 0.14);
-  background: linear-gradient(180deg, rgba(7, 10, 19, 0.74), rgba(5, 7, 13, 0.86));
-  -webkit-backdrop-filter: blur(14px) saturate(1.35);
-  backdrop-filter: blur(14px) saturate(1.35);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 24px 60px rgba(5, 7, 13, 0.55);
+  background:
+    radial-gradient(ellipse 58% 44% at 8% 10%, rgba(5, 7, 14, 0.44), rgba(5, 7, 14, 0.26) 55%, rgba(5, 7, 14, 0)),
+    linear-gradient(180deg, rgba(10, 8, 22, 0.5), rgba(7, 6, 16, 0.5));
+  -webkit-backdrop-filter: blur(10px) saturate(1.45);
+  backdrop-filter: blur(10px) saturate(1.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 .hud::before {
   content: "";
@@ -249,7 +282,7 @@ h1::before {
   left: 22px;
   right: 22px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--gold-hi) 22%, var(--flame) 62%, transparent);
+  background: linear-gradient(90deg, transparent, var(--flame) 16%, var(--gold-hi) 42%, #e83fd8 78%, transparent);
 }
 
 .price-row {
@@ -266,7 +299,7 @@ h1::before {
   line-height: 0.8;
   letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 34px rgba(255, 196, 120, 0.28);
+  text-shadow: 0 1px 3px rgba(5, 7, 14, 0.7), 0 2px 16px rgba(5, 7, 14, 0.6);
 }
 .price span {
   margin-right: 0.05em;
@@ -286,7 +319,7 @@ h1::before {
   padding: 4px 8px;
   border: 1px solid color-mix(in srgb, var(--tone) 34%, transparent);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--tone) 13%, transparent);
+  background: linear-gradient(color-mix(in srgb, var(--tone) 13%, transparent), color-mix(in srgb, var(--tone) 13%, transparent)), rgba(5, 7, 14, 0.62);
   color: var(--tone);
   font-size: 0.75rem;
   font-weight: 600;
@@ -307,7 +340,7 @@ h1::before {
   padding: 7px 12px 6px;
   border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent);
-  background: linear-gradient(120deg, color-mix(in srgb, var(--tone) 13%, transparent), rgba(5, 7, 13, 0.35) 62%);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--tone) 10%, transparent), transparent 62%), rgba(5, 7, 14, 0.46);
 }
 .metric.under { --tone: var(--cryo); }
 .metric.over { --tone: var(--flame); }
@@ -359,6 +392,7 @@ h1::before {
   text-transform: uppercase;
   box-shadow: 0 0 26px color-mix(in srgb, var(--tone) 42%, transparent);
 }
+.asof, .ref-line, .clock { text-shadow: 0 1px 2px rgba(5, 7, 14, 0.75), 0 1px 10px rgba(5, 7, 14, 0.55); }
 .ref-line { color: var(--slate); font-size: 0.8rem; line-height: 1.32; text-wrap: pretty; }
 .ref-line strong { color: var(--ivory); font-weight: 600; }
 
@@ -1103,16 +1137,17 @@ footer p + p { margin-top: 8px; }
   .hero-art { top: -56px; height: 960px; }
   .intro { padding-top: calc(46vw + 60px); }
   .price { font-size: 6.2rem; }
-  .hero-scrim {
-    background:
-      linear-gradient(180deg, rgba(5, 7, 13, 0.78), rgba(5, 7, 13, 0) 110px),
-      linear-gradient(180deg, rgba(5, 7, 13, 0) calc(46vw + 40px), rgba(5, 7, 13, 0.62) calc(46vw + 180px), var(--ground) 890px);
-  }
 }
 
 @media (min-width: 768px) {
   :root { --u: 4.8px; --gutter: 28px; }
-  .hero-art { top: 0; height: 68vw; }
+  .hero { --plume-x: 74%; background: var(--ground); }
+  .hero-art { top: 0; height: 68vw; -webkit-mask-image: none; mask-image: none; }
+  .hero-art::after {
+    background: linear-gradient(180deg, rgba(255, 120, 40, 0) 50%, rgba(255, 112, 44, 0.45) 62%, rgba(255, 82, 119, 0.6) 74%, rgba(232, 63, 216, 0.68) 84%, rgba(140, 75, 255, 0.78) 95%, rgba(110, 76, 255, 0.8));
+    -webkit-mask-image: radial-gradient(ellipse 25% 48% at var(--plume-x) 100%, #000 60%, transparent);
+    mask-image: radial-gradient(ellipse 25% 48% at var(--plume-x) 100%, #000 60%, transparent);
+  }
   .hero-art img { object-position: 80% center; }
   .hero-heat { inset: 40% 0 0 48%; }
   .hero-scrim {
@@ -1139,13 +1174,15 @@ footer p + p { margin-top: 8px; }
 
 @media (min-width: 1100px) {
   :root { --gutter: 40px; }
-  .hero-art { height: 100%; }
-  .hero-art img { object-position: 22% center; }
+  .hero { --plume-x: 80%; }
+  .hero-art { top: -6%; height: 106%; }
+  .hero-art img { object-position: 32% 85%; }
   .hero-scrim {
     background:
       linear-gradient(180deg, rgba(5, 7, 13, 0.62), rgba(5, 7, 13, 0) 110px),
-      linear-gradient(90deg, rgba(5, 7, 13, 0.72), rgba(5, 7, 13, 0.42) 30%, rgba(5, 7, 13, 0) 46%),
-      linear-gradient(180deg, rgba(5, 7, 13, 0) 78%, rgba(5, 7, 13, 0.55) 91%, var(--ground));
+      linear-gradient(90deg, rgba(5, 7, 13, 0.72), rgba(5, 7, 13, 0.5) 32%, rgba(5, 7, 13, 0) 45%),
+      linear-gradient(180deg, rgba(5, 7, 13, 0) 86%, var(--ground)),
+      radial-gradient(ellipse 30% 34% at var(--plume-x) 100%, rgba(112, 44, 240, 0.58), rgba(200, 50, 220, 0.3) 55%, rgba(232, 63, 216, 0));
   }
   .hero-inner { padding-block: 24px 44px; padding-inline: clamp(40px, 3.4vw, 96px); }
   .top { font-size: 0.82rem; }

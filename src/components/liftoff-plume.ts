@@ -55,9 +55,11 @@ float noise(vec2 p) {
 }
 
 vec3 plasma(float r) {
-  vec3 c = mix(vec3(1.0, 0.80, 0.42), vec3(1.0, 0.46, 0.16), smoothstep(0.0, 0.3, r));
-  c = mix(c, vec3(1.0, 0.31, 0.50), smoothstep(0.25, 0.55, r));
-  return mix(c, vec3(0.66, 0.30, 1.0), smoothstep(0.5, 0.95, r));
+  vec3 c = mix(vec3(1.0, 0.80, 0.42), vec3(1.0, 0.46, 0.16), smoothstep(0.0, 0.20, r));
+  c = mix(c, vec3(1.0, 0.32, 0.47), smoothstep(0.14, 0.34, r));
+  c = mix(c, vec3(0.91, 0.25, 0.85), smoothstep(0.30, 0.54, r));
+  c = mix(c, vec3(0.55, 0.29, 1.0), smoothstep(0.48, 0.74, r));
+  return mix(c, vec3(0.36, 0.30, 1.0), smoothstep(0.76, 1.0, r));
 }
 
 void main() {
@@ -111,7 +113,11 @@ void main() {
   float run = smoothstep(0.16, 0.66, streak);
   // Cool the gaps between streaks towards orange instead of only adding light, so white-hot areas keep texture.
   fire *= mix(vec3(1.0), mix(vec3(1.0, 0.80, 0.60), vec3(1.06), run), flow);
-  fire += plasma(reach) * run * power * flow * mix(0.26, 0.34, uPortrait);
+  // Pull the cooling exhaust towards the spectral ramp. The white-hot core near the nozzles is left alone.
+  vec3 hue = plasma(reach);
+  float tint = flow * smoothstep(0.18, 0.60, reach) * mix(0.42, 0.24, core);
+  fire = mix(fire, hue * power * 1.08, tint);
+  fire += hue * run * power * flow * mix(0.32, 0.42, uPortrait);
 
   // Mach diamonds: soft shock cells descending through the core.
   float cell = 0.5 + 0.5 * cos(6.2832 * (reach * 5.5 - t * 1.15));
@@ -126,7 +132,7 @@ void main() {
 
   float alpha = max(body, throat);
   vec3 color = mix(ember, fire, smoothstep(0.0, 0.07, fall));
-  vec3 bloom = plasma(reach * 0.8) * glow * (0.055 + flicker * 0.16 + uScroll * 0.14);
+  vec3 bloom = plasma(reach * 0.8) * glow * (0.10 + flicker * 0.16 + uScroll * 0.14);
   bloom += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
 
   // Premultiplied output: alpha replaces the still, bloom only adds light.
