@@ -453,6 +453,13 @@ function SalesCard({
             The strike and 18 Nov 2026 multiples use today’s share count and the latest quarter’s run-rate, not the multiple printed on those dates.
             SEC quarters replace Yahoo when the filing reports that quarter.
           </p>
+          {book.ttmRevenue != null && (
+            <p className="fine">
+              {book.ttmBasis === "last-known"
+                ? `TTM revenue is the last verified figure, four quarters to ${formatCalendar(book.asOf)}. Live SEC and Yahoo data did not come back, so it may be out of date.`
+                : `TTM revenue is the four quarters to ${formatCalendar(book.asOf)}. Quarters SEC reports only as year-to-date totals are derived from them, and FY 2025 comes from the S-1 until the 10-K is filed.`}
+            </p>
+          )}
           <p className="fine">
             <a href={book.yahooUrl} target="_blank" rel="noreferrer">Yahoo key statistics</a>
             {book.secFilingUrl && (
