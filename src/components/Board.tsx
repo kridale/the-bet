@@ -401,6 +401,7 @@ function SalesCard({
   const ttm = ratio(price != null && shares != null ? price * shares : null, book?.ttmRevenue ?? null);
   const strikeRate = ratio(shares != null ? strike * shares : null, annualized);
   const referenceRate = ratio(shares != null ? referencePrice * shares : null, annualized);
+  const ttmWindow = book?.quarters.slice(-4) ?? [];
   const hasLine = (book?.quarters.filter((quarter) => quarter.close != null && quarter.marketCap != null).length ?? 0) > 1;
 
   return (
@@ -456,8 +457,8 @@ function SalesCard({
           {book.ttmRevenue != null && (
             <p className="fine">
               {book.ttmBasis === "last-known"
-                ? `TTM revenue is the last verified figure, four quarters to ${formatCalendar(book.asOf)}. Live SEC and Yahoo data did not come back, so it may be out of date.`
-                : `TTM revenue is the four quarters to ${formatCalendar(book.asOf)}. Quarters SEC reports only as year-to-date totals are derived from them, and FY 2025 comes from the S-1 until the 10-K is filed.`}
+                ? `TTM revenue is the last verified figure, four quarters to ${formatCalendar(book.asOf)}. A fresh SEC or Yahoo read did not come back, so it may be out of date.`
+                : `TTM revenue is the four quarters to ${formatCalendar(book.asOf)}.${ttmWindow.some((q) => q.basis === "derived" || q.basis === "s1") ? " Quarters SEC reports only as year-to-date totals are derived from them." : ""}${ttmWindow.some((q) => q.basis === "s1") ? " FY 2025 comes from the S-1 until the 10-K is filed." : ""}`}
             </p>
           )}
           <p className="fine">

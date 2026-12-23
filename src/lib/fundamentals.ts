@@ -163,10 +163,24 @@ export function buildSalesFundamentals(input: {
       shares = LAST_KNOWN_TTM.shares;
       shareBasis = "implied";
     }
-    const known: Quarter[] = merged.length
-      ? merged
-      : LAST_KNOWN_TTM.quarters.map((q) => ({ ...q, source: "sec" as const, basis: "static" as const }));
-    return { ok: true, shares, shareBasis, ttmRevenue: LAST_KNOWN_TTM.ttmRevenue, ttmBasis: "last-known", asOf: LAST_KNOWN_TTM.asOf, quarters: withMarket(known), ...common };
+    // Static figures fill only quarters live data lacks; live quarters always win.
+    const known: Quarter[] = mergeQuarters(
+      merged,
+      LAST_KNOWN_TTM.quarters.map((q) => ({ ...q, source: "sec" as const, basis: "static" as const }))
+    );
+    // If live data already has a quarter newer than the static TTM, the static TTM is stale: show none.
+    const newest = merged.length ? merged[merged.length - 1].end : "";
+    const stale = newest > LAST_KNOWN_TTM.asOf;
+    return {
+      ok: true,
+      shares,
+      shareBasis,
+      ttmRevenue: stale ? null : LAST_KNOWN_TTM.ttmRevenue,
+      ttmBasis: "last-known",
+      asOf: stale ? newest : LAST_KNOWN_TTM.asOf,
+      quarters: withMarket(known),
+      ...common,
+    };
   }
 
   const quarters = withMarket(merged);
@@ -179,10 +193,10 @@ export async function getSalesFundamentals(): Promise<SalesFundamentals> {
     const value = await loadSalesFundamentals();
     // Never cache the static last-known fallback, so the next request retries live sources.
     if (value.ok && value.ttmBasis !== "last-known") cache = { at: Date.now(), value };
-    else if (cache?.value.ok) return cache.value;
+    else if (cache?.value.ok) return { ...cache.value, ttmBasis: "last-known" };
     return value;
   } catch (error) {
-    if (cache?.value.ok) return cache.value;
+    if (cache?.value.ok) return { ...cache.value, ttmBasis: "last-known" };
     void error;
     return buildSalesFundamentals({ summary: null, series: null, facts: null, submissions: null, chart: null });
   }

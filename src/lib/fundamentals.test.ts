@@ -92,6 +92,26 @@ describe("buildSalesFundamentals", () => {
   });
 });
 
+describe("last-known fallback does not pose as current", () => {
+  const summary = { quoteSummary: { result: [{ defaultKeyStatistics: { impliedSharesOutstanding: { raw: 13_581_063_709 } } }] } };
+  it("shows no TTM when live data has a quarter newer than the static TTM but no full window", () => {
+    const f = facts([q("2026-10-01", "2026-12-31", 20000, "10-K", "2027-02-20")]);
+    const r = buildSalesFundamentals({ summary, series: null, facts: f, submissions: null, chart: null });
+    if (!r.ok) throw new Error("not ok");
+    expect(r.ttmRevenue).toBeNull();
+    expect(r.ttmBasis).toBe("last-known");
+    expect(r.asOf).toBe("2026-12-31");
+  });
+  it("keeps live quarters and fills only gaps with static ones", () => {
+    const f = facts([q("2026-07-01", "2026-09-30", 14575)]);
+    const r = buildSalesFundamentals({ summary, series: null, facts: f, submissions: null, chart: null });
+    if (!r.ok) throw new Error("not ok");
+    expect(r.ttmRevenue).toBe(LAST_KNOWN_TTM.ttmRevenue);
+    expect(r.quarters.reduce((s, x) => s + x.revenue, 0)).toBe(LAST_KNOWN_TTM.ttmRevenue);
+    expect(r.quarters.find((x) => x.end === "2026-09-30")?.basis).toBe("reported");
+  });
+});
+
 describe("getSalesFundamentals with network down", () => {
   afterEach(() => vi.unstubAllGlobals());
   it("returns last-known TTM instead of an error", async () => {
