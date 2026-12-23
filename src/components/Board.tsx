@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import LiftoffHeroCanvas from "./LiftoffHeroCanvas";
 import { SETTLEMENT_TARGET, SPCX } from "@/lib/contract";
 import {
   formatCalendar,
@@ -20,33 +21,24 @@ import {
 import { settled } from "@/lib/settlement";
 import type { SalesFundamentals, SpcxSnapshot } from "@/lib/types";
 
-function Rocket({ className }: { className?: string }) {
-  const raw = useId().replace(/:/g, "");
-  const body = `${raw}-body`;
-  const flame = `${raw}-flame`;
+function BrandMark() {
   return (
-    <svg className={className} viewBox="0 0 120 320" aria-hidden="true">
-      <defs>
-        <linearGradient id={body} x1="0" x2="1">
-          <stop offset="0" stopColor="#f7f4ee" />
-          <stop offset="0.48" stopColor="#ffffff" />
-          <stop offset="1" stopColor="#c8c4bb" />
-        </linearGradient>
-        <linearGradient id={flame} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff1c9" />
-          <stop offset="0.4" stopColor="#ffb03a" />
-          <stop offset="1" stopColor="#ff4d1a" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path className="flame" d="M60 214c-16 28-22 58 0 98c22-40 16-70 0-98z" fill={`url(#${flame})`} />
-      <path d="M40 198l-8 22h56l-8-22z" fill="#b7bcc6" />
-      <path d="M38 92h44v108H38z" fill={`url(#${body})`} />
-      <path d="M38 98L60 16l22 82z" fill={`url(#${body})`} />
-      <circle cx="60" cy="124" r="9" fill="#12141a" />
-      <circle cx="60" cy="124" r="4" fill="#49d6ff" />
-      <path d="M38 156H18v26h20z" fill="#e6e1d8" />
-      <path d="M82 156h20v26H82z" fill="#d4cfc6" />
-      <path d="M38 176h44v8H38z" fill="#1b1e27" />
+    <svg className="mark-svg" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 2.5 19 15l-7-3.6L5 15z" fill="currentColor" />
+      <path d="M12 15.2v6.3M8.6 17.4v2.4M15.4 17.4v2.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Aerospace reticle at the live price: broken ring, crosshair ticks, thrust chevron. */
+function Reticle() {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="22" fill="rgba(5,7,13,.72)" stroke="currentColor" strokeWidth="1.5" strokeDasharray="25.5 9.05" strokeDashoffset="12.75" />
+      <circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" strokeOpacity=".32" strokeWidth="1" strokeDasharray="1.5 5.83" />
+      <path d="M32 1v9M32 54v9M1 32h9M54 32h9" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M32 20.5 41 38l-9-4.4L23 38z" fill="#f6f3ee" />
+      <path d="M27.4 41.5 32 39.2l4.6 2.3M28.8 45.6l3.2-1.6 3.2 1.6" fill="none" stroke="#ff8533" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -85,6 +77,7 @@ function Countdown() {
   );
   return (
     <div className="clock" aria-label="Countdown to the 19 November 2027 New York close">
+      <i className="tminus" aria-hidden="true">T−</i>
       {cell(parts?.d ?? null, "Days")}
       {cell(parts?.h ?? null, "Hrs")}
       {cell(parts?.m ?? null, "Min")}
@@ -148,8 +141,10 @@ function FlightPath({ price, strike, reference }: { price: number | null; strike
         ? `${formatUsd(gap)} over the strike`
         : "Sitting on the strike";
 
+  const lead = (from: number, to: number) => `0,${100 - from} 30,${100 - from} 70,${100 - to} 100,${100 - to}`;
+
   return (
-    <article className="panel">
+    <article className="panel flight" data-reveal>
       <p className="kicker">Flight path</p>
       <h2 className="track-title">{title}</h2>
       <p className="lede">
@@ -158,21 +153,24 @@ function FlightPath({ price, strike, reference }: { price: number | null; strike
           : `${formatSignedPct((gap! / strike) * 100)} versus the ${formatUsd(strike)} strike. Cyan is under, flame is over.`}
       </p>
       <div className="gauge">
-        <div
-          className="rail"
-          style={{
-            background: `linear-gradient(to top, rgba(73,214,255,.95) 0%, rgba(73,214,255,.95) ${strikePct}%, rgba(255,138,42,.95) ${strikePct}%, rgba(255,138,42,.95) 100%)`,
-          }}
-        />
-        <div className="mark ref" style={{ bottom: `${refPct}%` }} />
-        <div className="mark strike" style={{ bottom: `${strikePct}%` }} />
-        {pricePct != null && (
-          <>
-            <div className="now-dot" style={{ bottom: `${pricePct}%` }} />
-            <div className="bird" style={{ bottom: `${pricePct}%` }}>
-              <Rocket />
-            </div>
-          </>
+        <div className="zone over" style={{ bottom: `${strikePct}%` }} />
+        <div className="zone under" style={{ height: `${strikePct}%` }} />
+        <div className="ticks" />
+        <div className="rail">
+          <div className="rail-over" style={{ bottom: `${strikePct}%` }} />
+          <div className="rail-under" style={{ height: `${strikePct}%` }} />
+        </div>
+        <svg className="leads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <polyline className="ref" points={lead(refPct, labels.ref)} vectorEffect="non-scaling-stroke" />
+          <polyline className="strike" points={lead(strikePct, labels.strike)} vectorEffect="non-scaling-stroke" />
+          {pricePct != null && <polyline className="now" points={lead(pricePct, labels.now)} vectorEffect="non-scaling-stroke" />}
+        </svg>
+        <div className="tick-ref" style={{ bottom: `${refPct}%` }} />
+        <div className="beam" style={{ bottom: `${strikePct}%` }} />
+        {pricePct != null && gap != null && (
+          <div className={`reticle ${gap < 0 ? "under" : gap > 0 ? "over" : "level"}`} style={{ bottom: `${pricePct}%` }}>
+            <Reticle />
+          </div>
         )}
         <div className="tlabel ref" style={{ bottom: `${labels.ref}%` }}>
           <b>{formatUsd(reference)}</b>
@@ -193,8 +191,37 @@ function FlightPath({ price, strike, reference }: { price: number | null; strike
   );
 }
 
+/** Where the price sits around the strike. The strike is the centre, the ends are 5% either side. */
+function TugOfWar({ price, strike }: { price: number | null; strike: number }) {
+  const lean = price == null ? 0 : Math.max(-1, Math.min(1, (price - strike) / strike / 0.05));
+  const at = 50 + lean * 46;
+  return (
+    <div
+      className="tug"
+      role="img"
+      aria-label={price == null ? "No live price to place around the strike" : `${formatUsd(price)}, ${formatSignedUsd(price - strike)} from the ${formatUsd(strike)} strike`}
+    >
+      <div className="tug-track">
+        {price != null && (
+          <>
+            <div className={lean < 0 ? "tug-fill under" : "tug-fill over"} style={{ left: `${Math.min(50, at)}%`, width: `${Math.abs(at - 50)}%` }} />
+            <div className="tug-now" style={{ left: `${at}%` }} />
+          </>
+        )}
+        <div className="tug-strike" />
+      </div>
+      <div className="tug-labels">
+        <span>Under</span>
+        <b>{formatUsd(strike)}</b>
+        <span>Over</span>
+      </div>
+    </div>
+  );
+}
+
 function PriceChart({ points, strike, reference }: { points: { date: string; close: number }[]; strike: number; reference: number }) {
   const [hover, setHover] = useState<number | null>(null);
+  const areaFill = `${useId().replace(/:/g, "")}-area`;
   const geometry = useMemo(() => {
     if (!points.length) return null;
     const values = points.map((point) => point.close).concat(strike, reference);
@@ -257,11 +284,22 @@ function PriceChart({ points, strike, reference }: { points: { date: string; clo
           onPointerLeave={() => setHover(null)}
         >
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`SPCX daily closes from ${points[0].date} to ${points[points.length - 1].date}. Latest ${formatUsd(points[points.length - 1].close)}. Strike ${formatUsd(strike)}.`}>
-            <polygon points={area} fill="rgba(73,214,255,0.13)" />
-            <polyline points={line} fill="none" stroke="#f4f0e8" strokeWidth="1.1" vectorEffect="non-scaling-stroke" />
+            <defs>
+              <linearGradient id={areaFill} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#ff8533" stopOpacity="0.42" />
+                <stop offset="0.42" stopColor="#c84bff" stopOpacity="0.24" />
+                <stop offset="0.78" stopColor="#38d9ff" stopOpacity="0.14" />
+                <stop offset="1" stopColor="#38d9ff" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <polygon points={area} fill={`url(#${areaFill})`} />
+            <polyline className="line-glow" points={line} vectorEffect="non-scaling-stroke" />
+            <polyline className="line" points={line} vectorEffect="non-scaling-stroke" />
           </svg>
           <div className="hline ref" style={{ top: `${y(reference)}%` }} />
           <div className="hline strike" style={{ top: `${y(strike)}%` }} />
+          {hover != null && <div className="cursor" style={{ left: `${x(active)}%` }} />}
+          <div className="beacon" style={{ left: `${x(points.length - 1)}%`, top: `${y(points[points.length - 1].close)}%` }} />
           {points.map((point, index) => (
             (showDots || index === active) ? (
               <button
@@ -316,7 +354,7 @@ function RevenueBars({ quarters }: { quarters: Extract<SalesFundamentals, { ok: 
     <div className="bars" role="img" aria-label="Quarterly revenue with quarter-on-quarter growth">
       {rated.length > 1 && (
         <svg className="ps-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <path d={line} fill="none" stroke="#ffd27a" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+          <path d={line} fill="none" stroke="#f5d08a" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
         </svg>
       )}
       {quarters.map((quarter, index) => {
@@ -366,7 +404,7 @@ function SalesCard({
   const hasLine = (book?.quarters.filter((quarter) => quarter.close != null && quarter.marketCap != null).length ?? 0) > 1;
 
   return (
-    <section className="panel sales">
+    <section className="panel sales" data-reveal>
       <p className="kicker">Last quarter ×4</p>
       <h2 className="track-title">P/S, run-rate</h2>
       <p className={runRate == null ? "ps missing" : "ps"}>{runRate == null ? "—" : formatMultiple(runRate)}</p>
@@ -430,6 +468,41 @@ function SalesCard({
   );
 }
 
+/** Panels are always fully opaque. Those still below the viewport only slide up a few pixels as they arrive. */
+function useReveal(root: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const host = root.current;
+    if (!host || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let waiting = [...host.querySelectorAll<HTMLElement>("[data-reveal]")];
+    const show = (panel: HTMLElement) => {
+      panel.dataset.visible = "true";
+      observer.unobserve(panel);
+    };
+    const observer = new IntersectionObserver((entries) => {
+      entries.filter((entry) => entry.isIntersecting).forEach((entry) => show(entry.target as HTMLElement));
+    }, { rootMargin: "160px 0px 80px 0px", threshold: 0.01 });
+    // Also catches panels a fast scroll jumped straight past, which never intersect.
+    const sweep = () => {
+      waiting = waiting.filter((panel) => {
+        if (panel.dataset.visible) return false;
+        if (panel.getBoundingClientRect().top >= window.innerHeight + 160) return true;
+        show(panel);
+        return false;
+      });
+      if (!waiting.length) window.removeEventListener("scroll", sweep);
+    };
+    waiting.forEach((panel) => observer.observe(panel));
+    window.addEventListener("scroll", sweep, { passive: true });
+    sweep();
+    host.classList.add("reveal-ready");
+    return () => {
+      window.removeEventListener("scroll", sweep);
+      observer.disconnect();
+      host.classList.remove("reveal-ready");
+    };
+  }, [root]);
+}
+
 function money(amount: number, currency: "USD" | "NOK") {
   return currency === "USD" ? formatUsd(amount) : formatNok(amount);
 }
@@ -437,6 +510,8 @@ function money(amount: number, currency: "USD" | "NOK") {
 export default function Board({ initial }: { initial: SpcxSnapshot }) {
   const [snap, setSnap] = useState(initial);
   const [stale, setStale] = useState(false);
+  const deck = useRef<HTMLDivElement>(null);
+  useReveal(deck);
 
   useEffect(() => {
     let cancel = false;
@@ -472,186 +547,184 @@ export default function Board({ initial }: { initial: SpcxSnapshot }) {
     : null;
 
   return (
-    <main className="wrap" data-leader={leader ?? "none"}>
-      <header className="top">
-        <span className="brand">The Bet</span>
-        <span>SPCX · Nasdaq</span>
-      </header>
+    <main data-leader={leader ?? "none"}>
+      <LiftoffHeroCanvas>
+        <div className="hero-inner">
+          <header className="top">
+            <span className="brand"><BrandMark />The Bet</span>
+            <span className="feed"><i className={live?.marketState === "OPEN" ? "dot on" : "dot"} />SPCX · Nasdaq</span>
+          </header>
 
-      <section className="hero">
-        <div className="intro">
-          <p className="kicker">
-            <i className={live?.marketState === "OPEN" ? "dot on" : "dot"} />
-            Active bet
-          </p>
-          <h1>SpaceX</h1>
-          <p className="matchup">G-WAGON <i>vs</i> THE CLAW</p>
-          <p className="company">{live?.name ?? "Space Exploration Technologies"} · SPCX</p>
-        </div>
-        <div className="hero-rocket">
-          <Rocket />
-        </div>
-        <div className="quote-block">
-          <div className="price-row">
-            {live ? (
-              <p className="price" aria-live="polite"><span>$</span>{live.price.toFixed(2)}</p>
-            ) : (
-              <p className="price missing">—</p>
-            )}
+          <div className="intro">
+            <p className="kicker">Active bet</p>
+            <h1>SpaceX</h1>
+            <p className="matchup"><b className="wagon">G-WAGON</b> <i>vs</i> <b className="claw">THE CLAW</b></p>
+            <p className="company">{live?.name ?? "Space Exploration Technologies"} · SPCX</p>
           </div>
-          <p className="asof">
-            {live ? (
-              <>
-                {marketLabel(live.marketState)} · {formatEt(live.asOf)}
-                {live.changePercent != null && (
-                  <span className={live.changePercent >= 0 ? "pill up" : "pill down"}>
-                    {formatSignedPct(live.changePercent)} {live.marketState === "OPEN" ? "today" : "on the day"}
-                  </span>
-                )}
-              </>
-            ) : (
-              "Quote unavailable. The server could not reach Yahoo Finance."
-            )}
-          </p>
-          <div className="metrics">
-            <div className="metric">
-              <span>Strike</span>
-              <strong>{formatUsd(strike)}</strong>
+
+          <div className="hud">
+            <div className="price-row">
+              {live ? (
+                <p className="price" aria-live="polite"><span>$</span>{live.price.toFixed(2)}</p>
+              ) : (
+                <p className="price missing">—</p>
+              )}
+              {live?.changePercent != null && (
+                <p className={live.changePercent >= 0 ? "pill up" : "pill down"}>
+                  {formatSignedPct(live.changePercent)} {live.marketState === "OPEN" ? "today" : "on the day"}
+                </p>
+              )}
             </div>
-            <div className={`metric ${distance == null ? "flat" : distance < 0 ? "under" : distance > 0 ? "over" : "flat"}`}>
-              <span>Distance</span>
-              <strong>{distance == null ? "—" : `${formatSignedUsd(distance)}`}</strong>
+            {live ? (
+              <p className="asof"><b>{marketLabel(live.marketState)}</b> · {formatEt(live.asOf)}</p>
+            ) : (
+              <p className="asof missing-quote">Quote unavailable. The server could not reach Yahoo Finance.</p>
+            )}
+            <div className="metrics">
+              <div className="metric strike">
+                <span>Strike</span>
+                <strong>{formatUsd(strike)}</strong>
+              </div>
+              <div className={`metric ${distance == null ? "flat" : distance < 0 ? "under" : distance > 0 ? "over" : "flat"}`}>
+                <span>Distance</span>
+                <strong>{distance == null ? "—" : `${formatSignedUsd(distance)}`}</strong>
+              </div>
             </div>
-          </div>
-          <p className={`call ${leader ?? "none"}`}>
-            {leader === "wagon" && "G-WAGON leads"}
-            {leader === "claw" && "THE CLAW leads"}
-            {leader === "tie" && "Level with the strike"}
-            {leader == null && "Waiting on a price"}
-          </p>
-          {distance != null && (
-            <p className="ref-line">{formatSignedPct((distance / strike) * 100)} from the strike. Under is G-WAGON. Over is THE CLAW.</p>
-          )}
-          <Countdown />
-          <p className="ref-line">
-            Settles on the <strong>19 Nov 2027</strong> close, 16:00 New York.
-            Reference <strong>{formatUsd(SPCX.referenceClose)}</strong> on 18 Nov 2026 × 1.05 = <strong>{formatUsd(SPCX.strike)}</strong>.
-          </p>
-          {splitNote && <p className="stale">{splitNote}</p>}
-          {stale && live && <p className="stale">Live refresh missed. Showing the last quote.</p>}
-        </div>
-      </section>
-
-      <div className="stack instruments">
-        <FlightPath price={live?.price ?? null} strike={strike} reference={SPCX.referenceClose} />
-        <div className="face">
-          <article className={`side wagon ${leader === "wagon" ? "lead" : leader ? "trail" : ""}`}>
-            <p className="role">Under</p>
-            <h2>G-WAGON</h2>
-            <p className="need">Wins if SPCX closes under {formatUsd(strike)}.</p>
-            <p className="status">{leader === "wagon" ? "Leading" : leader === "tie" ? "On the strike" : leader === "claw" ? "Trailing" : "No quote"}</p>
-          </article>
-          <article className={`side claw ${leader === "claw" ? "lead" : leader ? "trail" : ""}`}>
-            <p className="role">Over</p>
-            <h2>THE CLAW</h2>
-            <p className="need">Wins if SPCX closes over {formatUsd(strike)}.</p>
-            <p className="status">{leader === "claw" ? "Leading" : leader === "tie" ? "On the strike" : leader === "wagon" ? "Trailing" : "No quote"}</p>
-          </article>
-        </div>
-      </div>
-
-      <SalesCard
-        price={live?.price ?? null}
-        strike={strike}
-        referencePrice={live?.referencePrice ?? SPCX.referenceClose}
-        sales={live?.sales ?? null}
-      />
-
-      <section className="panel" style={{ marginTop: 16 }}>
-        <div className="chart-head">
-          <div>
-            <p className="kicker">Tape</p>
-            <h2 className="track-title">Since 18 Nov</h2>
+            <div className={`lead-row ${leader ?? "none"}`}>
+              <p className="call">
+                {leader === "wagon" && "G-WAGON leads"}
+                {leader === "claw" && "THE CLAW leads"}
+                {leader === "tie" && "Level with the strike"}
+                {leader == null && "Waiting on a price"}
+              </p>
+              {distance != null && (
+                <p className="ref-line">{formatSignedPct((distance / strike) * 100)} from the strike. Under is G-WAGON. Over is THE CLAW.</p>
+              )}
+            </div>
+            <Countdown />
+            <p className="ref-line settle">
+              Settles on the <strong>19 Nov 2027</strong> close, 16:00 New York.
+              Reference <strong>{formatUsd(SPCX.referenceClose)}</strong> on 18 Nov 2026 × 1.05 = <strong>{formatUsd(SPCX.strike)}</strong>.
+            </p>
+            {splitNote && <p className="stale">{splitNote}</p>}
+            {stale && live && <p className="stale">Live refresh missed. Showing the last quote.</p>}
           </div>
         </div>
-        <p className="lede">Daily SPCX closes from the reference session. The orange line is the strike.</p>
-        <PriceChart points={live?.history ?? []} strike={strike} reference={SPCX.referenceClose} />
-      </section>
-
-      <div className="stack bottom" style={{ marginTop: 16 }}>
-        <article className="panel dinner">
-          <p className="kicker">The stakes</p>
-          <h2 className="dinner-name">Antoinetta</h2>
-          <p className="dinner-line">Loser pays dinner.</p>
-          <p className="dinner-sub">One table. Whoever is on the wrong side of the strike picks up the bill.</p>
-        </article>
-        <article className="panel terms">
-          <p className="kicker">Ground rules</p>
-          <h2 className="track-title">Fine print</h2>
-          <ol>
-            <li><strong>Settlement.</strong> SPCX’s official close on 19 November 2027, 16:00 America/New_York. G-WAGON is under. THE CLAW is over.</li>
-            <li><strong>Strike.</strong> The 18 November 2026 close was $143.50. Five percent on top is $150.675, which rounds to $150.68.</li>
-            <li><strong>A deal.</strong> If SPCX is exchanged for Tesla shares, or the company is acquired, the bet follows the consideration. In a share exchange the strike is divided by the exchange ratio (strike / ratio) and settlement moves to that new share’s close on 19 November 2027. In a cash takeover, the cash per share decides when the deal completes.</li>
-            <li><strong>Splits.</strong> Splits and reverse splits adjust the strike by the same ratio. A 2-for-1 turns $150.68 into $75.34. Dividends do not move the strike.</li>
-            <li><strong>A dead heat.</strong> A close printed exactly at the strike was not given a winner.</li>
-          </ol>
-        </article>
-      </div>
-
-      <section className="panel" style={{ marginTop: 16 }}>
-        <p className="kicker">Hall of fame</p>
-        <h2 className="track-title">Settled bets</h2>
-        <p className="hall-flag">Finished · {formatCalendar(settled.nvda.settlement.date)}</p>
-        <p className="bet-name">NVDA vs NHY</p>
-        <p className="lede">Total return, dividends included. Each leg in its own currency — FX held constant. Struck {formatCalendar(settled.nvda.strike.date)}.</p>
-        <div className="legs">
-          {[settled.nvda, settled.nhy].map((leg) => {
-            const won = settled.winner?.side === leg.side;
-            return (
-              <article key={leg.ticker} className={`leg ${leg.ticker === "NVDA" ? "claw" : "wagon"}${won ? " win" : ""}`}>
-                <p className="tag">{leg.ticker} · {leg.exchange}</p>
-                <h3>{leg.side}</h3>
-                <p className="ret">{formatSignedPct(leg.totalReturn)}</p>
-                <p className="lede">Total return</p>
-                {won ? <span className="chip">Winner</span> : <span className="chip pay">Pays</span>}
-                <div className="facts">
-                  <div><span>Strike</span><strong>{money(leg.strike.close, leg.currency)}</strong></div>
-                  <div><span>Close</span><strong>{money(leg.settlement.close, leg.currency)}</strong></div>
-                  <div><span>Dividends</span><strong>{money(leg.dividendsTotal, leg.currency)}</strong></div>
-                  <div><span>Price only</span><strong>{formatSignedPct(leg.priceReturn)}</strong></div>
-                </div>
-                <ul className="divs">
-                  {leg.dividends.map((dividend) => (
-                    <li key={dividend.exDate}>
-                      Ex {formatCalendar(dividend.exDate)} · {money(dividend.amount, leg.currency)}
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            );
-          })}
+        <div className="scroll-hint" aria-hidden="true">
+          Scroll
+          <svg viewBox="0 0 24 10"><path d="m2 2 10 6 10-6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </div>
-        <p className="verdict">
-          <strong>{settled.winner?.side} wins</strong> by {Math.abs(settled.margin).toFixed(2)} percentage points. {settled.pays}.
-        </p>
-        <p className="fine">
-          The original clock ran to 21 Nov 2026, 16:00 New York, a Saturday. These closes are the Friday 20 Nov 2026 prints, the last session on or before that instant. Unadjusted Yahoo closes, plus every dividend Yahoo lists with an ex-date inside the window.
-        </p>
-      </section>
+      </LiftoffHeroCanvas>
 
-      <footer>
-        <p>
-          Live SPCX quotes are read on the server from Yahoo Finance, then shown here, so the phone never calls Yahoo itself.
-          {live ? ` Last print ${formatEt(live.asOf)}.` : ""}
-        </p>
-        <p>
-          <a href="https://finance.yahoo.com/quote/SPCX/" target="_blank" rel="noreferrer">Yahoo: SPCX</a>
-          {" · "}
-          <a href="https://finance.yahoo.com/quote/NVDA/" target="_blank" rel="noreferrer">Yahoo: NVDA</a>
-          {" · "}
-          <a href="https://finance.yahoo.com/quote/NHY.OL/" target="_blank" rel="noreferrer">Yahoo: NHY</a>
-        </p>
-      </footer>
+      <div className="deck" ref={deck}>
+        <div className="instruments">
+          <FlightPath price={live?.price ?? null} strike={strike} reference={SPCX.referenceClose} />
+          <div className="face" data-reveal>
+            <article className={`side wagon ${leader === "wagon" ? "lead" : leader ? "trail" : ""}`}>
+              <p className="role">Under</p>
+              <h2>G-WAGON</h2>
+              <p className="need">Wins if SPCX closes under {formatUsd(strike)}.</p>
+              <p className="status">{leader === "wagon" ? "Leading" : leader === "tie" ? "On the strike" : leader === "claw" ? "Trailing" : "No quote"}</p>
+            </article>
+            <TugOfWar price={live?.price ?? null} strike={strike} />
+            <article className={`side claw ${leader === "claw" ? "lead" : leader ? "trail" : ""}`}>
+              <p className="role">Over</p>
+              <h2>THE CLAW</h2>
+              <p className="need">Wins if SPCX closes over {formatUsd(strike)}.</p>
+              <p className="status">{leader === "claw" ? "Leading" : leader === "tie" ? "On the strike" : leader === "wagon" ? "Trailing" : "No quote"}</p>
+            </article>
+          </div>
+        </div>
+
+        <SalesCard
+          price={live?.price ?? null}
+          strike={strike}
+          referencePrice={live?.referencePrice ?? SPCX.referenceClose}
+          sales={live?.sales ?? null}
+        />
+
+        <section className="panel" data-reveal>
+          <p className="kicker">Tape</p>
+          <h2 className="track-title">Since 18 Nov</h2>
+          <p className="lede">Daily SPCX closes from the reference session. The orange line is the strike.</p>
+          <PriceChart points={live?.history ?? []} strike={strike} reference={SPCX.referenceClose} />
+        </section>
+
+        <div className="bottom">
+          <article className="panel dinner" data-reveal>
+            <p className="kicker">The stakes</p>
+            <h2 className="dinner-name">Antoinetta</h2>
+            <p className="dinner-line">Loser pays dinner.</p>
+            <p className="dinner-sub">One table. Whoever is on the wrong side of the strike picks up the bill.</p>
+          </article>
+          <article className="panel terms" data-reveal>
+            <p className="kicker">Ground rules</p>
+            <h2 className="track-title">Fine print</h2>
+            <ol>
+              <li><strong>Settlement.</strong> SPCX’s official close on 19 November 2027, 16:00 America/New_York. G-WAGON is under. THE CLAW is over.</li>
+              <li><strong>Strike.</strong> The 18 November 2026 close was $143.50. Five percent on top is $150.675, which rounds to $150.68.</li>
+              <li><strong>A deal.</strong> If SPCX is exchanged for Tesla shares, or the company is acquired, the bet follows the consideration. In a share exchange the strike is divided by the exchange ratio (strike / ratio) and settlement moves to that new share’s close on 19 November 2027. In a cash takeover, the cash per share decides when the deal completes.</li>
+              <li><strong>Splits.</strong> Splits and reverse splits adjust the strike by the same ratio. A 2-for-1 turns $150.68 into $75.34. Dividends do not move the strike.</li>
+              <li><strong>A dead heat.</strong> A close printed exactly at the strike was not given a winner.</li>
+            </ol>
+          </article>
+        </div>
+
+        <section className="panel hall" data-reveal>
+          <p className="kicker">Hall of fame</p>
+          <h2 className="track-title">Settled bets</h2>
+          <p className="hall-flag">Finished · {formatCalendar(settled.nvda.settlement.date)}</p>
+          <p className="bet-name">NVDA vs NHY</p>
+          <p className="lede">Total return, dividends included. Each leg in its own currency — FX held constant. Struck {formatCalendar(settled.nvda.strike.date)}.</p>
+          <div className="legs">
+            {[settled.nvda, settled.nhy].map((leg) => {
+              const won = settled.winner?.side === leg.side;
+              return (
+                <article key={leg.ticker} className={`leg ${leg.ticker === "NVDA" ? "claw" : "wagon"}${won ? " win" : ""}`}>
+                  <p className="tag">{leg.ticker} · {leg.exchange}</p>
+                  <h3>{leg.side}</h3>
+                  <p className="ret">{formatSignedPct(leg.totalReturn)}</p>
+                  <p className="lede">Total return</p>
+                  {won ? <span className="chip">Winner</span> : <span className="chip pay">Pays</span>}
+                  <div className="facts">
+                    <div><span>Strike</span><strong>{money(leg.strike.close, leg.currency)}</strong></div>
+                    <div><span>Close</span><strong>{money(leg.settlement.close, leg.currency)}</strong></div>
+                    <div><span>Dividends</span><strong>{money(leg.dividendsTotal, leg.currency)}</strong></div>
+                    <div><span>Price only</span><strong>{formatSignedPct(leg.priceReturn)}</strong></div>
+                  </div>
+                  <ul className="divs">
+                    {leg.dividends.map((dividend) => (
+                      <li key={dividend.exDate}>
+                        Ex {formatCalendar(dividend.exDate)} · {money(dividend.amount, leg.currency)}
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              );
+            })}
+          </div>
+          <p className="verdict">
+            <strong>{settled.winner?.side} wins</strong> by {Math.abs(settled.margin).toFixed(2)} percentage points. {settled.pays}.
+          </p>
+          <p className="fine">
+            The original clock ran to 21 Nov 2026, 16:00 New York, a Saturday. These closes are the Friday 20 Nov 2026 prints, the last session on or before that instant. Unadjusted Yahoo closes, plus every dividend Yahoo lists with an ex-date inside the window.
+          </p>
+        </section>
+
+        <footer>
+          <p>
+            Live SPCX quotes are read on the server from Yahoo Finance, then shown here, so the phone never calls Yahoo itself.
+            {live ? ` Last print ${formatEt(live.asOf)}.` : ""}
+          </p>
+          <p>
+            <a href="https://finance.yahoo.com/quote/SPCX/" target="_blank" rel="noreferrer">Yahoo: SPCX</a>
+            {" · "}
+            <a href="https://finance.yahoo.com/quote/NVDA/" target="_blank" rel="noreferrer">Yahoo: NVDA</a>
+            {" · "}
+            <a href="https://finance.yahoo.com/quote/NHY.OL/" target="_blank" rel="noreferrer">Yahoo: NHY</a>
+          </p>
+        </footer>
+      </div>
     </main>
   );
 }
